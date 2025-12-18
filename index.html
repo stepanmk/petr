@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Petr</title>
+  <style>
+    body { margin: 0; overflow: hidden; }
+  </style>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.161.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.161.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ───────────── Scene setup ───────────── */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xffffff);
+
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(0, 2, 6);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+
+/* ───────────── Lights ───────────── */
+scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+const dir = new THREE.DirectionalLight(0xffffff, 1.2);
+dir.position.set(5, 10, 5);
+scene.add(dir);
+
+/* ───────────── Texture ───────────── */
+const texture = new THREE.TextureLoader().load('texture.jpg');
+texture.colorSpace = THREE.SRGBColorSpace;
+texture.wrapS = THREE.ClampToEdgeWrapping;
+texture.wrapT = THREE.ClampToEdgeWrapping;
+
+/* ───────────── Geometry ───────────── */
+const shape = {
+  baseWidthX: 1.2,
+  baseWidthZ: 1.2,
+  height: 2,
+};
+
+/* ───── Front UV placement ───── */
+const centerU = 0.5;
+const shiftU  = 0.13;
+const widthU  = 0.13;
+
+const heightV = 0.45;
+const shiftV  = -0.15;
+
+/* ───── Horizontal stretch controls ───── */
+const stretchTopU    = 1;   // forehead width
+const stretchBottomU = 0.8; // jaw width
+
+/* ───── Side continuation ───── */
+const sideWidth = 0.20;
+
+/* ───── Compute U ranges ───── */
+const halfTopU    = widthU * stretchTopU;
+const halfBottomU = widthU * stretchBottomU;
+
+const uTopL = centerU - halfTopU    + shiftU;
+const uTopR = centerU + halfTopU    + shiftU;
+
+const uBotL = centerU - halfBottomU + shiftU;
+const uBotR = centerU + halfBottomU + shiftU;
+
+/* ───── Compute V range ───── */
+const vTop    = 0.5 + heightV + shiftV;
+const vBottom = 0.5 - heightV * 0.6 + shiftV;
+
+/* ───── Positions (duplicated per face) ───── */
+const positions = new Float32Array([
+  // FRONT
+  0, shape.height, 0,
+  -shape.baseWidthX, 0,  shape.baseWidthZ,
+   shape.baseWidthX, 0,  shape.baseWidthZ,
+
+  // RIGHT
+  0, shape.height, 0,
+   shape.baseWidthX, 0,  shape.baseWidthZ,
+   shape.baseWidthX, 0, -shape.baseWidthZ,
+
+  // BACK (collapsed)
+  0, shape.height, 0,
+   shape.baseWidthX, 0, -shape.baseWidthZ,
+  -shape.baseWidthX, 0, -shape.baseWidthZ,
+
+  // LEFT
+  0, shape.height, 0,
+  -shape.baseWidthX, 0, -shape.baseWidthZ,
+  -shape.baseWidthX, 0,  shape.baseWidthZ,
+]);
+
+/* ───── UVs (CONTINUOUS + STRETCHED) ───── */
+const uvs = new Float32Array([
+  // FRONT
+  centerU + shiftU, vTop,
+  uBotL, vBottom,
+  uBotR, vBottom,
+
+  // RIGHT (continuous)
+  uTopR + sideWidth * stretchTopU, vTop,
+  uBotR, vBottom,
+  uBotR + sideWidth * stretchBottomU, vBottom,
+
+  // BACK (hidden)
+  0, 0,
+  0, 0,
+  0, 0,
+
+  // LEFT (continuous)
+  uTopL - sideWidth * stretchTopU, vTop,
+  uBotL - sideWidth * stretchBottomU, vBottom,
+  uBotL, vBottom,
+]);
+
+const geometry = new THREE.BufferGeometry();
+geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+geometry.computeVertexNormals();
+
+/* ───────────── Material ───────────── */
+const material = new THREE.MeshStandardMaterial({
+  map: texture,
+  side: THREE.DoubleSide,
+});
+
+/* ───────────── Mesh ───────────── */
+const pyramid = new THREE.Mesh(geometry, material);
+scene.add(pyramid);
+
+/* ───────────── Animate ───────────── */
+function animate() {
+  requestAnimationFrame(animate);
+
+  pyramid.rotation.y += 0.005;   // spin
+  // pyramid.rotation.x += 0.001; // optional subtle tilt
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+
+/* ───────────── Resize ───────────── */
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+
+</body>
+</html>
